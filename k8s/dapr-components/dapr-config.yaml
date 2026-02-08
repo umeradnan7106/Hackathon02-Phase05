@@ -1,0 +1,33 @@
+# T091: Dapr Configuration
+# Global Dapr settings for tracing, metrics, and middleware
+apiVersion: dapr.io/v1alpha1
+kind: Configuration
+metadata:
+  name: dapr-config
+spec:
+  # Tracing configuration
+  tracing:
+    samplingRate: "1"
+    zipkin:
+      endpointAddress: "http://zipkin:9411/api/v2/spans"
+
+  # Metrics configuration
+  metric:
+    enabled: true
+
+  # Middleware pipeline
+  httpPipeline:
+    handlers:
+    - name: cors
+      type: middleware.http.cors
+
+  # Access control (allow all components for local dev)
+  accessControl:
+    defaultAction: allow
+    trustDomain: "public"
+
+  # API logging
+  logging:
+    apiLogging:
+      enabled: true
+      obfuscateURLs: false

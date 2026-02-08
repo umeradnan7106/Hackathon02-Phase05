@@ -1,0 +1,24 @@
+# T178: Redis State Store Component for Kubernetes
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: statestore
+  namespace: todo-app
+spec:
+  type: state.redis
+  version: v1
+  metadata:
+  # Redis connection
+  - name: redisHost
+    value: "redis-service.todo-app.svc.cluster.local:6379"
+  # Redis password (if any)
+  - name: redisPassword
+    value: ""
+  # Enable TLS
+  - name: enableTLS
+    value: "false"
+  # Retry policy
+  - name: maxRetries
+    value: "3"
+  - name: maxRetryBackoff
+    value: "2s"

@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: todo-app
+data:
+  # Frontend API URL (browser-accessible via NodePort 31000)
+  NEXT_PUBLIC_API_URL: "http://localhost:31000"
+
+  # Backend internal API URL (for server-side calls if needed)
+  API_URL: "http://backend-service:8000"
+
+  # CORS Origins (allow frontend NodePort 30000)
+  CORS_ORIGINS: "http://localhost:30000"
+
+  # Better Auth URL (frontend URL)
+  BETTER_AUTH_URL: "http://localhost:30000"
+
+  # Node environment
+  NODE_ENV: "production"
+
+  # Database configuration (non-sensitive parts)
+  # Note: Full DATABASE_URL with credentials stored in Secret
+  DATABASE_HOST: "your-neon-host.neon.tech"
+  DATABASE_NAME: "todo_db"

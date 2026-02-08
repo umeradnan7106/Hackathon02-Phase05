@@ -1,0 +1,243 @@
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: todo-frontend:v1
+    container_name: todo-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - API_URL=http://backend:8000
+      - CORS_ORIGINS=http://localhost:3000
+      - BETTER_AUTH_URL=http://localhost:3000
+      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
+      - DATABASE_URL=${DATABASE_URL}
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - todo-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: todo-backend:v1
+    container_name: todo-backend
+    ports:
+      - "8000:8000"
+      - "50001:50001"  # Dapr gRPC port
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
+      - DATABASE_URL=${DATABASE_URL}
+      - CORS_ORIGINS=http://localhost:3000
+      - API_URL=http://backend:8000
+      - KAFKA_BROKER=redpanda:9092
+      - REDIS_URL=redis://redis:6379
+    restart: unless-stopped
+    networks:
+      - todo-network
+    depends_on:
+      - redpanda
+      - redis
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  backend-dapr:
+    image: "daprio/daprd:1.12.0"
+    container_name: backend-dapr
+    command: [
+      "./daprd",
+      "-app-id", "todo-backend",
+      "-app-port", "8000",
+      "-dapr-http-port", "3500",
+      "-dapr-grpc-port", "50001",
+      "-components-path", "/components",
+      "-config", "/components/dapr-config.yaml"
+    ]
+    volumes:
+      - ./k8s/dapr-components:/components
+    depends_on:
+      - backend
+      - redpanda
+      - redis
+    network_mode: "service:backend"
+
+  # Redpanda (Kafka-compatible message broker)
+  redpanda:
+    image: redpandadata/redpanda:v23.2.3
+    container_name: redpanda
+    command:
+      - redpanda
+      - start
+      - --smp
+      - '1'
+      - --reserve-memory
+      - 0M
+      - --overprovisioned
+      - --node-id
+      - '0'
+      - --kafka-addr
+      - PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr
+      - PLAINTEXT://redpanda:9092
+    ports:
+      - "9092:9092"
+      - "9644:9644"  # Admin API
+    networks:
+      - todo-network
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+
+  # Redis (State store for Dapr)
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    networks:
+      - todo-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Notification Service (Port 8001)
+  notification-service:
+    build:
+      context: ./notification-service
+      dockerfile: Dockerfile
+    image: notification-service:v1
+    container_name: notification-service
+    ports:
+      - "8001:8001"
+      - "50002:50002"  # Dapr gRPC port
+    environment:
+      - KAFKA_BROKER=redpanda:9092
+      - REDIS_URL=redis://redis:6379
+      - DATABASE_URL=${DATABASE_URL}
+    restart: unless-stopped
+    networks:
+      - todo-network
+    depends_on:
+      - redpanda
+      - redis
+
+  notification-dapr:
+    image: "daprio/daprd:1.12.0"
+    container_name: notification-dapr
+    command: [
+      "./daprd",
+      "-app-id", "notification-service",
+      "-app-port", "8001",
+      "-dapr-http-port", "3501",
+      "-dapr-grpc-port", "50002",
+      "-components-path", "/components",
+      "-config", "/components/dapr-config.yaml"
+    ]
+    volumes:
+      - ./k8s/dapr-components:/components
+    depends_on:
+      - notification-service
+      - redpanda
+      - redis
+    network_mode: "service:notification-service"
+
+  # Recurring Task Service (Port 8002)
+  recurring-service:
+    build:
+      context: ./recurring-service
+      dockerfile: Dockerfile
+    image: recurring-service:v1
+    container_name: recurring-service
+    ports:
+      - "8002:8002"
+      - "50003:50003"  # Dapr gRPC port
+    environment:
+      - KAFKA_BROKER=redpanda:9092
+      - REDIS_URL=redis://redis:6379
+      - DATABASE_URL=${DATABASE_URL}
+    restart: unless-stopped
+    networks:
+      - todo-network
+    depends_on:
+      - redpanda
+      - redis
+
+  recurring-dapr:
+    image: "daprio/daprd:1.12.0"
+    container_name: recurring-dapr
+    command: [
+      "./daprd",
+      "-app-id", "recurring-service",
+      "-app-port", "8002",
+      "-dapr-http-port", "3502",
+      "-dapr-grpc-port", "50003",
+      "-components-path", "/components",
+      "-config", "/components/dapr-config.yaml"
+    ]
+    volumes:
+      - ./k8s/dapr-components:/components
+    depends_on:
+      - recurring-service
+      - redpanda
+      - redis
+    network_mode: "service:recurring-service"
+
+  # Audit Service (Port 8003)
+  audit-service:
+    build:
+      context: ./audit-service
+      dockerfile: Dockerfile
+    image: audit-service:v1
+    container_name: audit-service
+    ports:
+      - "8003:8003"
+      - "50004:50004"  # Dapr gRPC port
+    environment:
+      - KAFKA_BROKER=redpanda:9092
+      - REDIS_URL=redis://redis:6379
+      - DATABASE_URL=${DATABASE_URL}
+    restart: unless-stopped
+    networks:
+      - todo-network
+    depends_on:
+      - redpanda
+      - redis
+
+  audit-dapr:
+    image: "daprio/daprd:1.12.0"
+    container_name: audit-dapr
+    command: [
+      "./daprd",
+      "-app-id", "audit-service",
+      "-app-port", "8003",
+      "-dapr-http-port", "3503",
+      "-dapr-grpc-port", "50004",
+      "-components-path", "/components",
+      "-config", "/components/dapr-config.yaml"
+    ]
+    volumes:
+      - ./k8s/dapr-components:/components
+    depends_on:
+      - audit-service
+      - redpanda
+      - redis
+    network_mode: "service:audit-service"
+
+networks:
+  todo-network:
+    driver: bridge

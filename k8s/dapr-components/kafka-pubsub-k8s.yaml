@@ -1,0 +1,31 @@
+# T177: Kafka Pub/Sub Component for Kubernetes
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: kafka-pubsub
+  namespace: todo-app
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+  # Redpanda broker address (Kubernetes service)
+  - name: brokers
+    value: "redpanda-service.todo-app.svc.cluster.local:9092"
+  # Consumer group
+  - name: consumerGroup
+    value: "todo-event-consumers"
+  # Client ID
+  - name: clientId
+    value: "todo-app"
+  # Auto-offset reset
+  - name: autoOffsetReset
+    value: "earliest"
+  # Enable idempotency
+  - name: enableIdempotence
+    value: "true"
+  # Max retries
+  - name: maxRetries
+    value: "5"
+  # Authentication
+  - name: authRequired
+    value: "false"

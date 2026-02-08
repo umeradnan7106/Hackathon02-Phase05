@@ -1,0 +1,31 @@
+# T089: Kafka Pub/Sub Component for Dapr
+# Connects to Redpanda (Kafka-compatible broker)
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: kafka-pubsub
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+  # Redpanda broker address
+  - name: brokers
+    value: "redpanda:9092"
+  # Consumer group for each microservice
+  - name: consumerGroup
+    value: "todo-event-consumers"
+  # Client ID
+  - name: clientId
+    value: "todo-app"
+  # Auto-offset reset policy
+  - name: autoOffsetReset
+    value: "earliest"
+  # Enable idempotency
+  - name: enableIdempotence
+    value: "true"
+  # Number of retries
+  - name: maxRetries
+    value: "5"
+  # Authentication (none for local dev)
+  - name: authRequired
+    value: "false"

@@ -1,0 +1,38 @@
+# T179: Dapr Configuration for Kubernetes
+apiVersion: dapr.io/v1alpha1
+kind: Configuration
+metadata:
+  name: dapr-config
+  namespace: todo-app
+spec:
+  # Tracing configuration
+  tracing:
+    samplingRate: "1"
+    zipkin:
+      endpointAddress: "http://zipkin.istio-system.svc.cluster.local:9411/api/v2/spans"
+
+  # Metrics configuration
+  metric:
+    enabled: true
+
+  # HTTP middleware pipeline
+  httpPipeline:
+    handlers:
+    - name: cors
+      type: middleware.http.cors
+
+  # Access control
+  accessControl:
+    defaultAction: allow
+    trustDomain: "public"
+
+  # API logging
+  logging:
+    apiLogging:
+      enabled: true
+      obfuscateURLs: false
+
+  # Resiliency
+  features:
+  - name: Resiliency
+    enabled: true

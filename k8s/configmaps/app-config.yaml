@@ -1,0 +1,25 @@
+# T173: Application ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: todo-app
+data:
+  # Kafka/Redpanda Configuration
+  KAFKA_BROKER: "redpanda-service:9092"
+
+  # Redis Configuration
+  REDIS_URL: "redis://redis-service:6379"
+
+  # CORS Configuration
+  CORS_ORIGINS: "http://localhost:3000,https://todo-app.example.com"
+
+  # Service URLs
+  BACKEND_URL: "http://backend-service:8000"
+  NOTIFICATION_SERVICE_URL: "http://notification-service:8001"
+  RECURRING_SERVICE_URL: "http://recurring-service:8002"
+  AUDIT_SERVICE_URL: "http://audit-service:8003"
+
+  # Dapr Configuration
+  DAPR_HTTP_PORT: "3500"
+  DAPR_GRPC_PORT: "50001"
